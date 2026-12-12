@@ -1,6 +1,6 @@
-const ADSGRAM_REWARDED_BLOCK_ID = "REPLACE_WITH_REWARDED_ID";
-const ADSGRAM_INTERSTITIAL_BLOCK_ID = "REPLACE_WITH_INTERSTITIAL_ID";
-const ADSGRAM_DEBUG = true; // для тестового режима до ввода реальных ID
+const ADSGRAM_REWARDED_BLOCK_ID = "65206";
+const ADSGRAM_INTERSTITIAL_BLOCK_ID = "int-65207";
+const ADSGRAM_DEBUG = false; // true — только для тестового режима AdsGram
 
 (() => {
   'use strict';

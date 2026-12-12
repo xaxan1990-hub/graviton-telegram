@@ -2,11 +2,12 @@
 
 Отдельная платформенная версия проекта. Игровая логика, физика, баланс, графика и звук не изменялись. Отличается только платформенная обвязка.
 
-## Живая сборка
+## Ссылки
 
-https://xaxan1990-hub.github.io/graviton-telegram/
-
-Репозиторий: https://github.com/xaxan1990-hub/graviton-telegram
+- Mini App: https://t.me/graviton_merge_bot/play
+- Бот: https://t.me/graviton_merge_bot
+- Игра (GitHub Pages): https://xaxan1990-hub.github.io/graviton-telegram/
+- Репозиторий: https://github.com/xaxan1990-hub/graviton-telegram
 
 GitHub Pages публикует сайт из ветки `main` автоматически.
 
@@ -15,31 +16,30 @@ GitHub Pages публикует сайт из ветки `main` автомати
 - `index.html` — Telegram WebApp SDK и AdsGram SDK в `<head>`.
 - `style.css` — адаптация под safe area Telegram и запрет масштабирования/выделения.
 - `game.js` — игра, Telegram WebApp, AdsGram, CloudStorage.
+- `promo-banner.png` — обложка 640×360 для карточки Mini App.
 
-## Перед публикацией
+## Реклама
 
-1. Получите два рекламных блока в личном кабинете AdsGram:
-   - Reward block ID (числовой);
-   - Interstitial block ID (формат `int-...`).
-2. В начале `game.js` замените:
-   ```js
-   const ADSGRAM_REWARDED_BLOCK_ID = "REPLACE_WITH_REWARDED_ID";
-   const ADSGRAM_INTERSTITIAL_BLOCK_ID = "REPLACE_WITH_INTERSTITIAL_ID";
-   const ADSGRAM_DEBUG = true;
-   ```
-   На реальные ID и установите `ADSGRAM_DEBUG = false` в продакшене.
-3. Разместите папку на HTTPS-домене.
-4. Создайте бота через @BotFather, включите для него Mini App и укажите HTTPS URL игры.
-5. Откройте Mini App внутри Telegram из кнопки бота или прямой ссылки.
+Подключены реальные блоки AdsGram:
+
+```js
+const ADSGRAM_REWARDED_BLOCK_ID = "65206";
+const ADSGRAM_INTERSTITIAL_BLOCK_ID = "int-65207";
+const ADSGRAM_DEBUG = false;
+```
+
+- Reward `65206` — бустеры и «Второй шанс».
+- Interstitial `int-65207` — перезапуск, не чаще одного раза в 180 секунд.
+- Площадка AdsGram: `Гравитон`, PlatformID `61051`.
 
 ## AdsGram
 
 - `window.Adsgram.init({ blockId, debug: ADSGRAM_DEBUG })` создаёт отдельные контроллеры для Reward и Interstitial.
-- Контроллеры создаются только внутри Telegram и только после замены placeholder-ID. Это защищает от блокирующих окон SDK при локальном запуске и от случайных запросов с неверными ID.
-- Все бустеры и «Второй шанс» используют rewarded-рекламу. Награда выдаётся только в `.then()`.
+- Контроллеры создаются только внутри Telegram. Это защищает от блокирующих окон SDK при локальном запуске.
+- Все бустеры и «Второй шанс» используют rewarded-рекламу. Награда выдаётся только в `.then()` после полного просмотра.
 - `.catch()` снимает паузу, но не выдаёт награду.
-- Interstitial вызывается при «Играть снова», не чаще одного раза в 180 секунд.
-- На localhost или при незаменённых ID работает тестовая заглушка: 1 секунда, затем награда/продолжение.
+- Interstitial вызывается при «Играть снова».
+- Вне Telegram и при незаменённых ID работает тестовая заглушка: 1 секунда, затем награда/продолжение.
 
 ## Telegram WebApp
 
