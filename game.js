@@ -1,6 +1,7 @@
 const ADSGRAM_REWARDED_BLOCK_ID = "65206";
 const ADSGRAM_INTERSTITIAL_BLOCK_ID = "int-65207";
 const ADSGRAM_DEBUG = false; // true — только для тестового режима AdsGram
+const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
 
 (() => {
   'use strict';
@@ -24,6 +25,9 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
   const BODY_RESTITUTION = 0.1;
   const INTERSTITIAL_COOLDOWN = 180 * 1000;
   const PRACTICE_AD_DELAY = 1000;
+  const TAP_MAX_MOVE = 12;
+  const TAP_MAX_DURATION = 300;
+  const TAP_DROP_DELAY = 0.12;
   const MAX_PARTICLES = 520;
   const UI_FONT = '"Segoe UI", "Trebuchet MS", system-ui, -apple-system, sans-serif';
 
@@ -222,7 +226,7 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       testAdChip: 'ТЕСТОВЫЙ РЕЖИМ',
       rewardGranted: 'Награда получена!',
       adError: 'Реклама недоступна. Попробуйте позже.',
-      startHint: 'Двигайте мышью или пальцем и отпустите, чтобы сбросить планету',
+      startHint: 'Коснитесь колонки — планета упадёт туда. Можно перетащить для точности',
       shakeToast: 'Планеты трясутся — ловите цепную реакцию!',
       shakeEmpty: 'В стакане пока нет планет',
       upgradeToast: 'Улучшение: {name}',
@@ -236,9 +240,12 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       supernova: 'СВЕРХНОВАЯ! +{score}',
       soundMute: 'Выключить звук',
       soundUnmute: 'Включить звук',
+      shareRecord: 'Поделиться рекордом',
+      shareScore: 'Я набрал {score} очков в «Гравитоне»! Сможешь побить мой рекорд?',
+      shareInvite: 'Играю в «Гравитон» — космическая merge-головоломка. Попробуй побить мой рекорд!',
       cancel: 'Отменить',
       stageLabel: 'Игровое поле «Гравитон»',
-      canvasLabel: 'Игровое поле. Управляйте прицелом и отпустите, чтобы сбросить планету.',
+      canvasLabel: 'Игровое поле. Коснитесь места, чтобы сбросить планету, или перетащите палец для точности.',
       scoreboardLabel: 'Счёт и рекорд',
       boostersLabel: 'Бустеры за просмотр рекламы'
     },
@@ -277,7 +284,7 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       testAdChip: 'TEST MODE',
       rewardGranted: 'Reward received!',
       adError: 'The ad is unavailable. Please try again later.',
-      startHint: 'Move with your mouse or finger, then release to drop',
+      startHint: 'Tap a column to drop the planet there. Drag for precision',
       shakeToast: 'Planets are shaking — start a chain reaction!',
       shakeEmpty: 'There are no planets in the jar yet',
       upgradeToast: 'Upgrade: {name}',
@@ -291,9 +298,12 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       supernova: 'SUPERNOVA! +{score}',
       soundMute: 'Mute sound',
       soundUnmute: 'Unmute sound',
+      shareRecord: 'Share my record',
+      shareScore: 'I scored {score} points in Graviton! Can you beat my record?',
+      shareInvite: 'I am playing Graviton — a cosmic merge puzzle. Try to beat my record!',
       cancel: 'Cancel',
       stageLabel: 'Graviton playfield',
-      canvasLabel: 'Game field. Aim and release to drop a planet.',
+      canvasLabel: 'Game field. Tap where the planet should fall, or drag for precision.',
       scoreboardLabel: 'Score and best result',
       boostersLabel: 'Boosters for watching ads'
     }
@@ -655,6 +665,8 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     scoreValue: $('scoreValue'),
     bestValue: $('bestValue'),
     soundButton: $('soundButton'),
+    shareButton: $('shareButton'),
+    shareOverButton: $('shareOverButton'),
     boosterShake: $('boosterShake'),
     boosterMeteor: $('boosterMeteor'),
     boosterUpgrade: $('boosterUpgrade'),
@@ -714,6 +726,11 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     aimX: WORLD.width / 2,
     pointerId: null,
     pointerActive: false,
+    pointerStartAt: 0,
+    pointerStartX: 0,
+    pointerStartY: 0,
+    pointerMoved: false,
+    pendingDropIn: 0,
     dropCooldown: 0,
     physicsAccumulator: 0,
     dangerActive: false,
@@ -846,6 +863,11 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     dom.secondChanceButton.setAttribute('aria-label', `${t('secondChance')}. ${t('secondChanceSub')}`);
     dom.restartButton.setAttribute('aria-label', `${t('playAgain')}. ${t('playAgainSub')}`);
 
+    const shareLabel = t('shareRecord');
+    dom.shareButton.setAttribute('aria-label', shareLabel);
+    dom.shareButton.title = shareLabel;
+    dom.shareOverButton.setAttribute('aria-label', shareLabel);
+
     updateSoundButton();
     updateHUD();
     updateFinalHUD();
@@ -866,6 +888,50 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     const label = sound.enabled ? t('soundMute') : t('soundUnmute');
     dom.soundButton.setAttribute('aria-label', label);
     dom.soundButton.title = label;
+  }
+
+  function buildShareMessage(score) {
+    const value = Math.max(0, Math.floor(Number(score) || 0));
+    return value > 0
+      ? t('shareScore', { score: formatNumber(value) })
+      : t('shareInvite');
+  }
+
+  function shareGameScore(score) {
+    const text = buildShareMessage(score);
+    const href =
+      'https://t.me/share/url?url=' +
+      encodeURIComponent(BOT_APP_URL) +
+      '&text=' +
+      encodeURIComponent(text);
+    const tg = getTelegramWebApp();
+
+    try {
+      if (tg && isTelegramRuntime() && typeof tg.openTelegramLink === 'function') {
+        tg.openTelegramLink(href);
+        return;
+      }
+    } catch (error) {
+      /* Fall through to a regular browser tab. */
+    }
+
+    try {
+      window.open(href, '_blank', 'noopener');
+    } catch (error) {
+      /* Sharing is an enhancement and must never break the game. */
+    }
+  }
+
+  function pulseHaptic(style) {
+    const tg = getTelegramWebApp();
+    if (!tg || !isTelegramRuntime()) return;
+    try {
+      if (tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === 'function') {
+        tg.HapticFeedback.impactOccurred(style || 'light');
+      }
+    } catch (error) {
+      /* Haptics are optional. */
+    }
   }
 
   function bumpStat(element) {
@@ -1493,6 +1559,8 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     game.aimX = WORLD.width / 2;
     game.pointerId = null;
     game.pointerActive = false;
+    game.pointerMoved = false;
+    game.pendingDropIn = 0;
     game.dropCooldown = 0;
     game.physicsAccumulator = 0;
     game.dangerActive = false;
@@ -1531,6 +1599,9 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
   function triggerGameOver() {
     if (game.state !== 'playing') return;
     game.state = 'over';
+    game.pendingDropIn = 0;
+    game.pointerActive = false;
+    game.pointerMoved = false;
     game.dangerActive = false;
     game.dangerRemaining = DANGER_LIMIT;
     game.dangerBodyId = null;
@@ -1637,6 +1708,7 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     clampAimX(levelData(game.current).r);
     addRing(hand.x, LINE_Y + 24, levelData(body.level).accent, hand.radius * 1.4, 0.36, 1.2);
     sound.playDrop();
+    pulseHaptic('light');
     updateNextPreview();
     syncControls();
   }
@@ -1842,6 +1914,7 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       } else {
         addShake(3.2 + resultLevel * 0.48, 0.35 + resultLevel * 0.015);
         sound.playMerge(resultLevel, combo);
+        pulseHaptic('medium');
       }
     }
 
@@ -2064,6 +2137,11 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
   }
 
   function updateSimulation(dt, nowMs) {
+    if (game.pendingDropIn > 0) {
+      game.pendingDropIn = Math.max(0, game.pendingDropIn - dt);
+      if (game.pendingDropIn === 0) attemptDrop();
+    }
+
     if (game.dropCooldown > 0) {
       game.dropCooldown = Math.max(0, game.dropCooldown - dt);
     }
@@ -2221,6 +2299,7 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     sound.unlock();
     if (event.button != null && event.button !== 0) return;
     if (game.state !== 'playing' || isGameplayPaused() || adBusy) return;
+    if (game.pendingDropIn > 0) return;
 
     if (game.meteor.active) {
       event.preventDefault();
@@ -2239,6 +2318,10 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     updateAimFromPointer(event);
     game.pointerId = event.pointerId;
     game.pointerActive = true;
+    game.pointerStartAt = performance.now();
+    game.pointerStartX = event.clientX;
+    game.pointerStartY = event.clientY;
+    game.pointerMoved = false;
     try {
       dom.canvas.setPointerCapture(event.pointerId);
     } catch (error) {
@@ -2263,6 +2346,15 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
 
     if (game.pointerActive && game.pointerId !== null && event.pointerId !== game.pointerId) return;
     if (!game.pointerActive && event.pointerType !== 'mouse') return;
+
+    if (game.pointerActive && !game.pointerMoved) {
+      const dx = event.clientX - game.pointerStartX;
+      const dy = event.clientY - game.pointerStartY;
+      if (dx * dx + dy * dy > TAP_MAX_MOVE * TAP_MAX_MOVE) {
+        game.pointerMoved = true;
+      }
+    }
+
     updateAimFromPointer(event);
   }
 
@@ -2270,7 +2362,17 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     if (game.pointerActive && (game.pointerId === null || event.pointerId === game.pointerId)) {
       if (game.state === 'playing' && !isGameplayPaused() && !adBusy && !game.meteor.active) {
         updateAimFromPointer(event);
-        attemptDrop();
+
+        const heldFor = performance.now() - game.pointerStartAt;
+        const isTap = !game.pointerMoved && heldFor < TAP_MAX_DURATION;
+
+        if (isTap) {
+          // A quick tap picks the column and drops on its own, so the player
+          // never has to keep the finger on the screen to aim.
+          game.pendingDropIn = TAP_DROP_DELAY;
+        } else {
+          attemptDrop();
+        }
       }
       game.pointerActive = false;
       game.pointerId = null;
@@ -2717,20 +2819,37 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     context.fillRect(INNER.x, INNER.y + INNER.h * 0.7, INNER.w, INNER.h * 0.3);
   }
 
+  function computeLandingY(x, radius) {
+    let landing = INNER.y + INNER.h - radius - 8;
+    for (const body of game.bodies) {
+      if (Math.abs(x - body.x) < radius + body.r - 4) {
+        const candidate = body.y - body.r - radius + 2;
+        if (candidate < landing) landing = candidate;
+      }
+    }
+    return Math.max(INNER.y + radius + 4, landing);
+  }
+
   function drawAimGuide(now) {
     const hand = getHandPosition(now);
-    const bottom = INNER.y + INNER.h - 12;
+    const landingY = computeLandingY(hand.x, hand.radius);
+    const lineEnd = Math.max(hand.y + hand.radius + 10, landingY - hand.radius + 4);
     const lineAlpha = game.dropCooldown > 0 ? 0.18 : 0.35;
 
     context.save();
     context.lineCap = 'round';
 
-    const beam = context.createLinearGradient(0, hand.y, 0, bottom);
+    const beam = context.createLinearGradient(0, hand.y, 0, landingY);
     beam.addColorStop(0, 'rgba(107, 238, 255, 0.055)');
     beam.addColorStop(0.55, 'rgba(107, 238, 255, 0.018)');
     beam.addColorStop(1, 'rgba(107, 238, 255, 0)');
     context.fillStyle = beam;
-    context.fillRect(hand.x - hand.radius * 0.42, hand.y + hand.radius, hand.radius * 0.84, bottom - hand.y - hand.radius);
+    context.fillRect(
+      hand.x - hand.radius * 0.42,
+      hand.y + hand.radius,
+      hand.radius * 0.84,
+      Math.max(0, landingY - hand.y - hand.radius)
+    );
 
     context.strokeStyle = `rgba(148, 247, 255, ${lineAlpha})`;
     context.lineWidth = 1.4;
@@ -2738,35 +2857,44 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     context.lineDashOffset = -((now * 32) % 15);
     context.beginPath();
     context.moveTo(hand.x, hand.y + hand.radius + 7);
-    context.lineTo(hand.x, bottom);
+    context.lineTo(hand.x, lineEnd);
     context.stroke();
     context.setLineDash([]);
 
-    const landingGlow = context.createRadialGradient(hand.x, bottom, 0, hand.x, bottom, hand.radius * 0.9);
-    landingGlow.addColorStop(0, 'rgba(111, 239, 255, 0.15)');
-    landingGlow.addColorStop(0.62, 'rgba(111, 239, 255, 0.04)');
-    landingGlow.addColorStop(1, 'rgba(111, 239, 255, 0)');
-    context.fillStyle = landingGlow;
+    // Ghost planet on top of the pile: shows exactly where the next drop lands.
+    const data = levelData(game.current);
+    context.globalAlpha = 0.34;
+    context.strokeStyle = data.accent;
+    context.lineWidth = 1.6;
+    context.setLineDash([4, 7]);
     context.beginPath();
-    context.ellipse(hand.x, bottom, hand.radius * 0.95, 13, 0, 0, TAU);
+    context.arc(hand.x, landingY, hand.radius, 0, TAU);
+    context.stroke();
+    context.setLineDash([]);
+
+    const ghost = context.createRadialGradient(
+      hand.x - hand.radius * 0.3,
+      landingY - hand.radius * 0.3,
+      hand.radius * 0.12,
+      hand.x,
+      landingY,
+      hand.radius
+    );
+    ghost.addColorStop(0, data.light);
+    ghost.addColorStop(1, data.dark);
+    context.globalAlpha = 0.14;
+    context.fillStyle = ghost;
+    context.beginPath();
+    context.arc(hand.x, landingY, hand.radius, 0, TAU);
     context.fill();
 
-    context.strokeStyle = 'rgba(133, 243, 255, 0.33)';
-    context.lineWidth = 1.2;
+    context.globalAlpha = 0.7;
+    context.fillStyle = 'rgba(142, 245, 255, 0.85)';
     context.beginPath();
-    context.ellipse(hand.x, bottom, hand.radius * 0.66, 5.5, 0, 0, TAU);
-    context.stroke();
+    context.arc(hand.x, landingY, 2.2, 0, TAU);
+    context.fill();
+    context.globalAlpha = 1;
 
-    context.fillStyle = 'rgba(142, 245, 255, 0.48)';
-    for (let index = 0; index < 2; index += 1) {
-      const y = LINE_Y + 84 + index * 48;
-      context.beginPath();
-      context.moveTo(hand.x - 3.5, y);
-      context.lineTo(hand.x + 3.5, y);
-      context.lineTo(hand.x, y + 5);
-      context.closePath();
-      context.fill();
-    }
     context.restore();
   }
 
@@ -4057,6 +4185,14 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     dom.soundButton.addEventListener('click', () => {
       sound.toggle();
       updateSoundButton();
+    });
+
+    dom.shareButton.addEventListener('click', () => {
+      shareGameScore(game.score);
+    });
+
+    dom.shareOverButton.addEventListener('click', () => {
+      shareGameScore(game.score);
     });
 
     dom.boosterShake.addEventListener('click', () => {

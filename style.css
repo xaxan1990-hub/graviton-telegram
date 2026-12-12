@@ -154,7 +154,7 @@ svg {
   flex: 0 0 auto;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 12px;
   padding:
@@ -356,6 +356,46 @@ svg {
 .sound-icon {
   width: 22px;
   height: 22px;
+}
+
+.share-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.share-link {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px dashed rgba(140, 220, 255, 0.3);
+  background: rgba(20, 34, 60, 0.46);
+  color: #cfefff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.share-link svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.share-link:hover {
+  border-color: rgba(140, 220, 255, 0.58);
+  background: rgba(30, 50, 84, 0.62);
+}
+
+.share-link:active {
+  transform: scale(0.99);
 }
 
 .sound-icon-off {
