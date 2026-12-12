@@ -1224,6 +1224,16 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
     return Boolean(window.Adsgram && typeof window.Adsgram.init === 'function');
   }
 
+  // A block that is still on moderation or was paused keeps throwing on every
+  // show() call and the SDK pops its own technical alert. Once that happens we
+  // drop the controller for the session so players only see our short toast.
+  function isBlockUnavailableError(error) {
+    const message = String(
+      (error && (error.message || error.description || error.error)) || ''
+    );
+    return /not active|moderation|blocknotactive|not found this id/i.test(message);
+  }
+
   function initAdsGramControllers() {
     if (adsGramInitialized) return;
     if (!isTelegramRuntime() || !hasAdsGramSdk()) return;
@@ -1394,7 +1404,10 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       } else {
         showPromise
           .then(() => finish(true, false))
-          .catch((result) => finish(false, Boolean(result && result.error)));
+          .catch((result) => {
+            if (isBlockUnavailableError(result)) rewardedController = null;
+            finish(false, Boolean(result && result.error));
+          });
       }
     } catch (error) {
       finish(false, true);
@@ -1452,7 +1465,10 @@ const ADSGRAM_DEBUG = false; // true — только для тестового 
       if (!showPromise || typeof showPromise.then !== 'function') {
         finish();
       } else {
-        showPromise.then(finish).catch(finish);
+        showPromise.then(finish).catch((result) => {
+          if (isBlockUnavailableError(result)) interstitialController = null;
+          finish();
+        });
       }
     } catch (error) {
       finish();
