@@ -2,6 +2,14 @@
 
 Отдельная платформенная версия проекта. Игровая логика, физика, баланс, графика и звук не изменялись. Отличается только платформенная обвязка.
 
+## Живая сборка
+
+https://xaxan1990-hub.github.io/graviton-telegram/
+
+Репозиторий: https://github.com/xaxan1990-hub/graviton-telegram
+
+GitHub Pages публикует сайт из ветки `main` автоматически.
+
 ## Файлы
 
 - `index.html` — Telegram WebApp SDK и AdsGram SDK в `<head>`.
