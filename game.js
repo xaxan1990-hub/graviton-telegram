@@ -243,6 +243,7 @@ const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
       shareRecord: 'Поделиться рекордом',
       shareScore: 'Я набрал {score} очков в «Гравитоне»! Сможешь побить мой рекорд?',
       shareInvite: 'Играю в «Гравитон» — космическая merge-головоломка. Попробуй побить мой рекорд!',
+      challengeToast: 'Друг набрал {score} очков. Побей его рекорд!',
       cancel: 'Отменить',
       stageLabel: 'Игровое поле «Гравитон»',
       canvasLabel: 'Игровое поле. Коснитесь места, чтобы сбросить планету, или перетащите палец для точности.',
@@ -301,6 +302,7 @@ const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
       shareRecord: 'Share my record',
       shareScore: 'I scored {score} points in Graviton! Can you beat my record?',
       shareInvite: 'I am playing Graviton — a cosmic merge puzzle. Try to beat my record!',
+      challengeToast: 'Your friend scored {score} points. Beat that record!',
       cancel: 'Cancel',
       stageLabel: 'Graviton playfield',
       canvasLabel: 'Game field. Tap where the planet should fall, or drag for precision.',
@@ -898,10 +900,14 @@ const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
   }
 
   function shareGameScore(score) {
-    const text = buildShareMessage(score);
+    const value = Math.max(0, Math.floor(Number(score) || 0));
+    const shareUrl = value > 0
+      ? `${BOT_APP_URL}?startapp=s${value}`
+      : BOT_APP_URL;
+    const text = buildShareMessage(value);
     const href =
       'https://t.me/share/url?url=' +
-      encodeURIComponent(BOT_APP_URL) +
+      encodeURIComponent(shareUrl) +
       '&text=' +
       encodeURIComponent(text);
     const tg = getTelegramWebApp();
@@ -920,6 +926,29 @@ const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
     } catch (error) {
       /* Sharing is an enhancement and must never break the game. */
     }
+  }
+
+  function readChallengeScore() {
+    let param = '';
+    const tg = getTelegramWebApp();
+    if (tg && tg.initDataUnsafe && typeof tg.initDataUnsafe.start_param === 'string') {
+      param = tg.initDataUnsafe.start_param;
+    }
+    if (!param) {
+      try {
+        param = new URLSearchParams(window.location.search).get('startapp') || '';
+      } catch (error) {
+        param = '';
+      }
+    }
+    const match = /^s(\d{1,9})$/.exec(param);
+    return match ? Math.max(0, Number(match[1]) || 0) : 0;
+  }
+
+  function announceChallenge() {
+    const score = readChallengeScore();
+    if (!score) return;
+    showToast(t('challengeToast', { score: formatNumber(score) }), 'gold', 5600);
   }
 
   function pulseHaptic(style) {
@@ -4339,9 +4368,10 @@ const BOT_APP_URL = "https://t.me/graviton_merge_bot/play";
     setLanguage(telegramLanguage || browserLanguage || 'en');
     updateSoundButton();
 
-    startNewGame({ hint: true });
+    startNewGame({ hint: !readChallengeScore() });
     requestAnimationFrame(frameLoop);
     loadTelegramCloudProgress();
+    window.setTimeout(announceChallenge, 400);
   }
 
   if (document.readyState === 'loading') {
